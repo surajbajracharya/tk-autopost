@@ -6,31 +6,35 @@
   "template_on_top": true,
   "canvas": [
     1080,
-    1080
+    1350
   ],
   "photo_box": [
     0,
     0,
     1080,
-    683
+    838
   ],
   "title_box": [
-    50,
-    722,
-    980,
-    300
+    95,
+    1030,
+    900,
+    180
   ],
   "font": "../../fonts/NotoSansDevanagari-Bold.ttf",
-  "font_size_max": 52,
-  "font_size_min": 36,
+  "font_size_max": 50,
+  "font_size_min": 34,
   "line_spacing": 1.3,
-  "title_color": "#FFFFFF",
-  "title_align": "center",
+  "title_color": "#000000",
+  "title_align": "left",
   "caption": "{title}\n\n📰 पूरा समाचार पहिलो कमेन्टमा\n\n{hashtags}",
   "comment": "पूरा समाचार पढ्नुहोस्: {link}",
   "max_posts_per_run": 3,
   "hashtag_count": 3,
-  "skip_tags": ["ताजा समाचार", "प्रविधि", "Highlight News"],
+  "skip_tags": [
+    "ताजा समाचार",
+    "प्रविधि",
+    "Highlight News"
+  ],
   "fixed_hashtags": [
     "#technologykhabar"
   ],
