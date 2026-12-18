@@ -5,6 +5,7 @@ import html
 import io
 import json
 import os
+import random
 import re
 import sys
 import time
@@ -316,7 +317,8 @@ def run(cfg, http_get, fb, state_path, log_path=None):
             if not img_url:
                 raise RuntimeError(f"No featured image (og:image) found on {item['link']}")
             image = render_post(cfg, item["title"], http_get(img_url))
-            fields = {**item, "hashtags": make_hashtags(item.get("tags", []), cfg.get("hashtag_count", 3),
+            fields = {**item, "cta": random.choice(cfg["cta_lines"]) if cfg.get("cta_lines") else "",
+                      "hashtags": make_hashtags(item.get("tags", []), cfg.get("hashtag_count", 3),
                                                         cfg.get("fixed_hashtags", []),
                                                             cfg.get("skip_tags", []))}
             caption = cfg.get("caption", "{title}").format(**fields)

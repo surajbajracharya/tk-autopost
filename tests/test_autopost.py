@@ -575,3 +575,25 @@ def test_one_failing_article_does_not_block_the_next_and_is_retried(tmp_path):
     fb = FakeFB()
     autopost.run(cfg, fake_get(RSS), fb, str(state))
     assert fb.posts == ["Middle"]
+
+
+def test_caption_picks_one_cta_line_from_the_list(tmp_path, monkeypatch):
+    cfg = make_cfg(tmp_path)
+    cfg["caption"] = "{title}\n\n{cta}"
+    cfg["cta_lines"] = ["first", "second", "third"]
+    monkeypatch.setattr(autopost.random, "choice", lambda seq: seq[1])
+    state = tmp_path / "posted.json"
+    state.write_text(json.dumps(["https://site.test/oldest", "g2"]))
+    fb = FakeFB()
+    autopost.run(cfg, fake_get(RSS), fb, str(state))
+    assert fb.posts == ["Newest & best\n\nsecond"]
+
+
+def test_caption_without_cta_lines_leaves_cta_empty(tmp_path):
+    cfg = make_cfg(tmp_path)
+    cfg["caption"] = "{title}|{cta}"
+    state = tmp_path / "posted.json"
+    state.write_text(json.dumps(["https://site.test/oldest", "g2"]))
+    fb = FakeFB()
+    autopost.run(cfg, fake_get(RSS), fb, str(state))
+    assert fb.posts == ["Newest & best|"]
