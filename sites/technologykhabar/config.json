@@ -16,14 +16,14 @@
   ],
   "title_box": [
     95,
-    1035,
-    950,
-    180
+    1020,
+    960,
+    215
   ],
   "font": "../../fonts/NotoSansDevanagari-Bold.ttf",
-  "font_size_max": 60,
+  "font_size_max": 62,
   "font_size_min": 34,
-  "line_spacing": 1.3,
+  "line_spacing": 1.25,
   "title_color": "#000000",
   "title_align": "left",
   "caption": "{title}\n\n📰 पूरा समाचार पहिलो कमेन्टमा\n\n{hashtags}",
