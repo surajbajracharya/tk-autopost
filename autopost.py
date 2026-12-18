@@ -284,7 +284,7 @@ def _finish(fb, cfg, job, errors):
             errors.append(f"comment on {job['title']}: {e}")
     if cfg.get("instagram") and not job["ig_done"]:
         try:
-            fb.post_instagram(job["photo_id"], job["caption"])
+            fb.post_instagram(job["photo_id"], job.get("ig_caption", job["caption"]))
             job["ig_done"] = True
             print(f"  Instagram: posted {job['title']}")
         except Exception as e:
@@ -322,6 +322,7 @@ def run(cfg, http_get, fb, state_path, log_path=None):
                                                         cfg.get("fixed_hashtags", []),
                                                             cfg.get("skip_tags", []))}
             caption = cfg.get("caption", "{title}").format(**fields)
+            ig_caption = cfg.get("instagram_caption", cfg.get("caption", "{title}")).format(**fields)
             post_id, photo_id = fb.post_photo(image, caption)
         except Exception as e:
             errors.append(f"post {item['title']}: {e}")
@@ -330,7 +331,7 @@ def run(cfg, http_get, fb, state_path, log_path=None):
         seen.add(item["id"])
         _save_state(state_path, seen)
         print(f"Posted: {item['title']} -> {post_id}")
-        job = {"title": item["title"], "post_id": post_id, "photo_id": photo_id, "caption": caption,
+        job = {"title": item["title"], "post_id": post_id, "photo_id": photo_id, "caption": caption, "ig_caption": ig_caption,
                "comment": cfg.get("comment", "{link}").format(**fields),
                "comment_done": False, "ig_done": False}
         if not _finish(fb, cfg, job, errors):

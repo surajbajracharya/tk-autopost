@@ -597,3 +597,27 @@ def test_caption_without_cta_lines_leaves_cta_empty(tmp_path):
     fb = FakeFB()
     autopost.run(cfg, fake_get(RSS), fb, str(state))
     assert fb.posts == ["Newest & best|"]
+
+
+def test_instagram_uses_its_own_caption_when_configured(tmp_path):
+    cfg = make_cfg(tmp_path)
+    cfg["instagram"] = True
+    cfg["caption"] = "{title}\n\n{cta}"
+    cfg["cta_lines"] = ["see first comment"]
+    cfg["instagram_caption"] = "{title}"
+    state = tmp_path / "posted.json"
+    state.write_text(json.dumps(["https://site.test/oldest", "g2"]))
+    fb = FakeFB()
+    autopost.run(cfg, fake_get(RSS), fb, str(state))
+    assert fb.posts == ["Newest & best\n\nsee first comment"]
+    assert fb.ig == [("photo-1", "Newest & best")]
+
+
+def test_instagram_caption_defaults_to_facebook_caption(tmp_path):
+    cfg = make_cfg(tmp_path)
+    cfg["instagram"] = True
+    state = tmp_path / "posted.json"
+    state.write_text(json.dumps(["https://site.test/oldest", "g2"]))
+    fb = FakeFB()
+    autopost.run(cfg, fake_get(RSS), fb, str(state))
+    assert fb.ig == [("photo-1", "Newest & best")]
