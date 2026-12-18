@@ -39,5 +39,10 @@
     "#technologykhabar"
   ],
   "instagram": true,
-  "log_file": "log.csv"
+  "log_file": "log.csv",
+  "accent_bar": {
+    "x": 66,
+    "width": 8,
+    "color": "#C22130"
+  }
 }

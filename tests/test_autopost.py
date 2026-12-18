@@ -163,6 +163,24 @@ def test_render_post_size_and_layers(tmp_path):
     assert (r, g, b) == pytest.approx((10, 20, 60), abs=6)  # template on top
 
 
+def test_accent_bar_spans_the_title_text_height(tmp_path):
+    cfg = make_cfg(tmp_path)
+    cfg.update({"title_color": "#FFFFFF", "title_align": "left",
+                "accent_bar": {"x": 30, "width": 8, "color": "#FF0000"}})
+    img = Image.open(io.BytesIO(autopost.render_post(cfg, "Hello world", png_bytes()))).convert("RGB")
+    col = [y for y in range(1080) if img.getpixel((33, y))[0] > 200 and img.getpixel((33, y))[1] < 60]
+    assert col, "bar not drawn"
+    tx, ty, tw, th = cfg["title_box"]
+    assert ty <= col[0] and col[-1] <= ty + th
+    assert col[-1] - col[0] < th - 40  # one short line, not the whole box
+
+
+def test_no_accent_bar_by_default(tmp_path):
+    cfg = make_cfg(tmp_path)
+    img = Image.open(io.BytesIO(autopost.render_post(cfg, "Hello world", png_bytes()))).convert("RGB")
+    assert img.getpixel((33, 900)) != (255, 0, 0)
+
+
 # ---------- facebook ----------
 
 class FakeResp:

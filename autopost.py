@@ -159,11 +159,18 @@ def render_post(cfg, title, photo_bytes):
     line_h = font.size * spacing
     y = ty + (th - line_h * len(lines)) / 2
     align = cfg.get("title_align", "center")
+    top, bottom = None, None
     for line in lines:
         lw = font.getlength(line)
         x = tx if align == "left" else tx + tw - lw if align == "right" else tx + (tw - lw) / 2
         draw.text((x, y), line, font=font, fill=cfg.get("title_color", "#FFFFFF"))
+        _, t, _, b = draw.textbbox((x, y), line, font=font)
+        top = t if top is None else min(top, t)
+        bottom = b if bottom is None else max(bottom, b)
         y += line_h
+    bar = cfg.get("accent_bar")
+    if bar:
+        draw.rectangle([bar["x"], top, bar["x"] + bar["width"] - 1, bottom], fill=bar["color"])
 
     out = io.BytesIO()
     canvas.convert("RGB").save(out, "JPEG", quality=92)
