@@ -26,7 +26,7 @@
   "line_spacing": 1.25,
   "title_color": "#000000",
   "title_align": "left",
-  "caption": "{title}\n\n📰 पूरा समाचार पहिलो कमेन्टमा\n\n{hashtags}",
+  "caption": "{title}\n\n📰 पूरा समाचार पहिलो कमेन्टमा",
   "comment": "पूरा समाचार पढ्नुहोस्: {link}",
   "max_posts_per_run": 3,
   "hashtag_count": 3,
