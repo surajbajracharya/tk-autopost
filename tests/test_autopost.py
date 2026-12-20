@@ -621,3 +621,36 @@ def test_instagram_caption_defaults_to_facebook_caption(tmp_path):
     fb = FakeFB()
     autopost.run(cfg, fake_get(RSS), fb, str(state))
     assert fb.ig == [("photo-1", "Newest & best")]
+
+
+DEV_FONT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "fonts", "NotoSansDevanagari-Bold.ttf")
+LATIN_FONT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "fonts", "Roboto-Bold.ttf")
+
+
+def test_mixed_font_sends_latin_letters_to_the_fallback_font():
+    font = autopost.MixedFont(DEV_FONT, LATIN_FONT, 40)
+    runs = font.runs("AI नेपाल & Co")
+    kinds = [(text, f is font.latin) for f, text in runs]
+    assert kinds[0] == ("AI ", True)
+    assert ("नेपाल ", False) in kinds
+    assert kinds[-1][1] is True and "&" in kinds[-1][0]
+
+
+def test_mixed_font_without_fallback_uses_one_font():
+    font = autopost.MixedFont(DEV_FONT, None, 40)
+    assert [t for _, t in font.runs("AI नेपाल")] == ["AI नेपाल"]
+
+
+def test_english_title_renders_visible_text_not_empty_boxes(tmp_path):
+    cfg = make_cfg(tmp_path)
+    cfg["font"] = DEV_FONT
+    cfg["font_latin"] = LATIN_FONT
+    cfg["title_color"] = "#FFFFFF"
+    cfg["title_align"] = "left"
+    with_fb = Image.open(io.BytesIO(autopost.render_post(cfg, "AI", png_bytes()))).convert("RGB")
+    cfg2 = dict(cfg)
+    cfg2.pop("font_latin")
+    no_fb = Image.open(io.BytesIO(autopost.render_post(cfg2, "AI", png_bytes()))).convert("RGB")
+    tx, ty, tw, th = cfg["title_box"]
+    box = (tx, ty, tx + 200, ty + th)
+    assert with_fb.crop(box).tobytes() != no_fb.crop(box).tobytes()

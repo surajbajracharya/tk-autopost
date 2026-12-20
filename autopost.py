@@ -118,14 +118,61 @@ def _wrap(text, font, width):
     return lines
 
 
-def fit_title(text, font_path, box_w, box_h, size_max, size_min, spacing):
+class MixedFont:
+    """Main font plus an optional fallback for characters the main font lacks (e.g. English in a Devanagari font)."""
+
+    def __init__(self, path, latin_path, size):
+        self.size = size
+        self.main = ImageFont.truetype(path, size)
+        self.latin = ImageFont.truetype(latin_path, size) if latin_path else None
+        self._missing = bytes(self.main.getmask(chr(0xE000)))
+        self._covered = {}
+
+    def _in_main(self, ch):
+        if "ऀ" <= ch <= "ॿ":
+            return True
+        if ch not in self._covered:
+            self._covered[ch] = bytes(self.main.getmask(ch)) != self._missing
+        return self._covered[ch]
+
+    def runs(self, text):
+        out = []
+        for ch in text:
+            if self.latin is None:
+                font = self.main
+            elif (ch.isspace() or ch in "‌‍") and out:
+                font = out[-1][0]
+            else:
+                font = self.main if self._in_main(ch) else self.latin
+            if out and out[-1][0] is font:
+                out[-1][1] += ch
+            else:
+                out.append([font, ch])
+        return [(f, t) for f, t in out]
+
+    def getlength(self, text):
+        return sum(f.getlength(t) for f, t in self.runs(text))
+
+    def draw(self, draw, x, y, text, fill):
+        baseline = y + self.main.getmetrics()[0]
+        top = bottom = None
+        for f, t in self.runs(text):
+            draw.text((x, baseline), t, font=f, fill=fill, anchor="ls")
+            _, t0, _, b0 = draw.textbbox((x, baseline), t, font=f, anchor="ls")
+            top = t0 if top is None else min(top, t0)
+            bottom = b0 if bottom is None else max(bottom, b0)
+            x += f.getlength(t)
+        return top, bottom
+
+
+def fit_title(text, font_path, box_w, box_h, size_max, size_min, spacing, latin_path=None):
     for size in range(size_max, size_min - 1, -2):
-        font = ImageFont.truetype(font_path, size)
+        font = MixedFont(font_path, latin_path, size)
         lines = _wrap(text, font, box_w)
         if len(lines) * size * spacing <= box_h:
             return font, lines
 
-    font = ImageFont.truetype(font_path, size_min)
+    font = MixedFont(font_path, latin_path, size_min)
     max_lines = max(1, int(box_h // (size_min * spacing)))
     lines = _wrap(text, font, box_w)[:max_lines]
     last = lines[-1]
@@ -155,7 +202,7 @@ def render_post(cfg, title, photo_bytes):
     tx, ty, tw, th = cfg["title_box"]
     spacing = cfg.get("line_spacing", 1.2)
     font, lines = fit_title(title, cfg["font"], tw, th,
-                            cfg["font_size_max"], cfg["font_size_min"], spacing)
+                            cfg["font_size_max"], cfg["font_size_min"], spacing, cfg.get("font_latin"))
     draw = ImageDraw.Draw(canvas)
     line_h = font.size * spacing
     y = ty + (th - line_h * len(lines)) / 2
@@ -164,8 +211,7 @@ def render_post(cfg, title, photo_bytes):
     for line in lines:
         lw = font.getlength(line)
         x = tx if align == "left" else tx + tw - lw if align == "right" else tx + (tw - lw) / 2
-        draw.text((x, y), line, font=font, fill=cfg.get("title_color", "#FFFFFF"))
-        _, t, _, b = draw.textbbox((x, y), line, font=font)
+        t, b = font.draw(draw, x, y, line, cfg.get("title_color", "#FFFFFF"))
         top = t if top is None else min(top, t)
         bottom = b if bottom is None else max(bottom, b)
         y += line_h
@@ -349,7 +395,7 @@ def load_config(path):
     with open(path, encoding="utf-8") as f:
         cfg = json.load(f)
     base = os.path.dirname(os.path.abspath(path))
-    for key in ("template", "font"):
+    for key in ("template", "font", "font_latin"):
         if key in cfg and not os.path.isabs(cfg[key]):
             cfg[key] = os.path.normpath(os.path.join(base, cfg[key]))
     return cfg
