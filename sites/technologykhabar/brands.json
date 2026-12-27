@@ -364,5 +364,17 @@
       "नासा सेक्युरिटिज"
     ],
     "logo": "nasa-securities.png"
+  },
+  {
+    "name": "Nepal Telecom",
+    "aliases": [
+      "Nepal Telecom",
+      "NTC",
+      "नेपाल टेलिकम",
+      "नेपाल दूरसञ्चार",
+      "नेपाल दुरसञ्चार",
+      "एनटीसी"
+    ],
+    "logo": "ntc.png"
   }
 ]
