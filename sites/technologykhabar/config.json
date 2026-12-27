@@ -61,8 +61,8 @@
     200,
     120
   ],
-  "logo_pad": 26,
-  "logo_circle": 200,
+  "logo_pad": 20,
+  "logo_circle": 150,
   "instagram_every": 2,
   "linkedin": true,
   "linkedin_org_id": "145579329",
@@ -70,5 +70,9 @@
   "linkedin_every": 2,
   "linkedin_offset": 1,
   "linkedin_text": "{title}\n\n{excerpt}",
-  "linkedin_comment": "पूरा समाचार पढ्नुहोस्: {link}"
+  "linkedin_comment": "पूरा समाचार पढ्नुहोस्: {link}",
+  "default_images": [
+    "banner-default"
+  ],
+  "default_image_scale": 0.6
 }

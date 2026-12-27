@@ -994,3 +994,36 @@ def test_linkedin_draft_publish_sets_draft_state():
     li = autopost.LinkedIn("1", "TOK", session=s)
     li.publish(b"img", "t", state="DRAFT")
     assert s.calls[-1][2]["lifecycleState"] == "DRAFT"
+
+
+def test_default_banner_is_drawn_smaller_and_centered(tmp_path):
+    cfg = make_cfg(tmp_path)
+    cfg["default_image_scale"] = 0.5
+    full = Image.open(io.BytesIO(autopost.render_post(cfg, "News", png_bytes()))).convert("RGB")
+    banner = Image.new("RGBA", (400, 300), (230, 230, 230, 255))
+    banner.paste((200, 30, 30, 255), (100, 100, 300, 200))
+    buf = io.BytesIO()
+    banner.save(buf, "PNG")
+    small = Image.open(io.BytesIO(autopost.render_post(cfg, "News", buf.getvalue(), contain=True))).convert("RGB")
+    assert full.getpixel((10, 10))[0] > 150 and full.getpixel((10, 10))[1] < 80  # photo fills the box
+    assert small.getpixel((10, 10))[1] > 200  # corner is plain background
+    r, g, b = small.getpixel((540, 419))
+    assert r > 150 and g < 80  # banner sits in the middle
+
+
+def test_run_uses_small_banner_only_for_default_image(tmp_path):
+    cfg = make_cfg(tmp_path)
+    cfg["default_images"] = ["img.jpg"]
+    calls = []
+    real = autopost.render_post
+    autopost.render_post = lambda c, t, p, contain=False: calls.append(contain) or real(c, t, p, contain=contain)
+    try:
+        state = tmp_path / "posted.json"
+        state.write_text(json.dumps(["g2", "https://site.test/oldest"]))
+        autopost.run(cfg, fake_get(RSS), FakeFB(), str(state))
+        cfg["default_images"] = ["other.png"]
+        state.write_text(json.dumps(["g3", "https://site.test/oldest"]))
+        autopost.run(cfg, fake_get(RSS), FakeFB(), str(state))
+    finally:
+        autopost.render_post = real
+    assert calls == [True, False]

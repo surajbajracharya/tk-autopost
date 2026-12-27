@@ -15,7 +15,7 @@ import unicodedata
 import xml.etree.ElementTree as ET
 
 import requests
-from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageOps, features
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps, features
 
 ATOM = "{http://www.w3.org/2005/Atom}"
 USER_AGENT = "Mozilla/5.0 (compatible; tk-autopost/1.0)"
@@ -245,7 +245,23 @@ def _paste_logo(canvas, brand, cfg):
     canvas.alpha_composite(logo, (left + (bw - logo.width) // 2, top + (bh - logo.height) // 2))
 
 
-def render_post(cfg, title, photo_bytes):
+def _banner_photo(src, size, scale):
+    """Draw a site default banner smaller, centered, edges feathered into its own background colour."""
+    pw, ph = size
+    ring = Image.radial_gradient("L").resize((pw, ph)).point(lambda v: round(253 - v * 21 / 255))
+    out = Image.merge("RGBA", (ring, ring, ring, Image.new("L", (pw, ph), 255)))
+    tw = round(pw * scale)
+    th = round(src.height * tw / src.width)
+    small = src.resize((tw, th), Image.LANCZOS)
+    feather = 24
+    mask = Image.new("L", (tw, th), 0)
+    ImageDraw.Draw(mask).rectangle([feather, feather, tw - feather, th - feather], fill=255)
+    mask = mask.filter(ImageFilter.GaussianBlur(feather / 2))
+    out.paste(small, ((pw - tw) // 2, (ph - th) // 2), mask)
+    return out
+
+
+def render_post(cfg, title, photo_bytes, contain=False):
     if re.search("[ऀ-ॿ]", title) and not features.check("raqm"):
         raise RuntimeError("Devanagari title needs Pillow with libraqm, otherwise letters render broken")
     w, h = cfg["canvas"]
@@ -253,7 +269,11 @@ def render_post(cfg, title, photo_bytes):
     template = Image.open(cfg["template"]).convert("RGBA").resize((w, h))
 
     px, py, pw, ph = cfg["photo_box"]
-    photo = ImageOps.fit(Image.open(io.BytesIO(photo_bytes)).convert("RGBA"), (pw, ph), Image.LANCZOS)
+    src = Image.open(io.BytesIO(photo_bytes)).convert("RGBA")
+    if contain:
+        photo = _banner_photo(src, (pw, ph), cfg.get("default_image_scale", 0.6))
+    else:
+        photo = ImageOps.fit(src, (pw, ph), Image.LANCZOS)
 
     if cfg.get("template_on_top", True):
         canvas.paste(photo, (px, py))
@@ -491,7 +511,8 @@ def run(cfg, http_get, fb, state_path, log_path=None, li=None):
             img_url = find_og_image(page)
             if not img_url:
                 raise RuntimeError(f"No featured image (og:image) found on {item['link']}")
-            image = render_post(cfg, item["title"], http_get(img_url))
+            image = render_post(cfg, item["title"], http_get(img_url),
+                                contain=any(k in img_url for k in cfg.get("default_images", [])))
             fields = {**item, "cta": random.choice(cfg["cta_lines"]) if cfg.get("cta_lines") else "",
                       "hashtags": make_hashtags(item.get("tags", []), cfg.get("hashtag_count", 3),
                                                         cfg.get("fixed_hashtags", []),
