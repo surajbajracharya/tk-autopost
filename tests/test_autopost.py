@@ -307,6 +307,9 @@ class FakeFB:
     def comment(self, post_id, message):
         self.comments.append((post_id, message))
 
+    def photo_url(self, photo_id):
+        return f"https://site.test/{photo_id}.jpg"
+
 
 def fake_get(feed_xml):
     def get(url):
@@ -792,10 +795,168 @@ def test_skipped_instagram_post_is_not_retried_and_logged_skipped(tmp_path):
     cfg["log_file"] = "log.csv"
     state = tmp_path / "posted.json"
     state.write_text(json.dumps(["g2", "https://site.test/oldest"]))
-    (tmp_path / "ig_counter.json").write_text(json.dumps({"count": 1}))
+    (tmp_path / "post_counter.json").write_text(json.dumps({"count": 1}))
     fb = FakeFB()
     log = tmp_path / "log.csv"
     autopost.run(cfg, fake_get(RSS), fb, str(state), log_path=str(log))
     assert fb.ig == []
     assert not (tmp_path / "retry.json").read_text().strip().strip("{}").strip()
     assert "Skipped" in log.read_text(encoding="utf-8")
+
+
+# ---------- linkedin ----------
+
+class LIResp:
+    def __init__(self, data=None, status=200, headers=None):
+        self._data, self.status_code, self.headers = data or {}, status, headers or {}
+        self.text = json.dumps(self._data)
+
+    def json(self):
+        return self._data
+
+
+class LISession:
+    def __init__(self, fail_posts=False):
+        self.calls, self.fail_posts = [], fail_posts
+
+    def post(self, url, json=None, headers=None, timeout=None):
+        self.calls.append(("POST", url, json, headers))
+        if "initializeUpload" in url:
+            return LIResp({"value": {"uploadUrl": "https://upload.test/u1", "image": "urn:li:image:img1"}})
+        if url.endswith("/rest/posts"):
+            if self.fail_posts:
+                return LIResp({"message": "forbidden"}, 403)
+            return LIResp({}, 201, {"x-restli-id": "urn:li:share:77"})
+        return LIResp({"id": "c1"}, 201)
+
+    def put(self, url, data=None, headers=None, timeout=None):
+        self.calls.append(("PUT", url, data, headers))
+        return LIResp({}, 201)
+
+
+def test_linkedin_publish_uploads_image_then_posts_and_returns_urn():
+    s = LISession()
+    li = autopost.LinkedIn("145579329", "TOK", session=s, version="202511")
+    urn = li.publish(b"img", "Title (x) #tag")
+    assert urn == "urn:li:share:77"
+    init, put, post = s.calls
+    assert init[2] == {"initializeUploadRequest": {"owner": "urn:li:organization:145579329"}}
+    assert init[3]["Authorization"] == "Bearer TOK" and init[3]["LinkedIn-Version"] == "202511"
+    assert put[1] == "https://upload.test/u1" and put[2] == b"img"
+    body = post[2]
+    assert body["author"] == "urn:li:organization:145579329"
+    assert body["content"]["media"]["id"] == "urn:li:image:img1"
+    assert body["commentary"] == "Title \(x\) \#tag"
+    assert body["lifecycleState"] == "PUBLISHED" and body["visibility"] == "PUBLIC"
+
+
+def test_linkedin_comment_targets_the_post_urn():
+    s = LISession()
+    li = autopost.LinkedIn("145579329", "TOK", session=s)
+    li.comment("urn:li:share:77", "Read: https://a.test")
+    method, url, body, _ = s.calls[0]
+    assert url == "https://api.linkedin.com/rest/socialActions/urn%3Ali%3Ashare%3A77/comments"
+    assert body == {"actor": "urn:li:organization:145579329", "object": "urn:li:share:77",
+                    "message": {"text": "Read: https://a.test"}}
+
+
+def test_linkedin_error_raises():
+    li = autopost.LinkedIn("1", "TOK", session=LISession(fail_posts=True))
+    with pytest.raises(RuntimeError, match="forbidden"):
+        li.publish(b"img", "t")
+
+
+class FakeLI:
+    def __init__(self, fail_comment=False, fail_publish=False):
+        self.published, self.comments = [], []
+        self.fail_comment, self.fail_publish = fail_comment, fail_publish
+
+    def publish(self, image, text):
+        if self.fail_publish:
+            raise RuntimeError("li down")
+        self.published.append(text)
+        return f"urn:li:share:{len(self.published)}"
+
+    def comment(self, urn, message):
+        if self.fail_comment:
+            raise RuntimeError("comment down")
+        self.comments.append((urn, message))
+
+
+def _li_cfg(tmp_path):
+    cfg = make_cfg(tmp_path)
+    cfg.update({"instagram": True, "instagram_every": 2, "linkedin": True, "linkedin_every": 2,
+                "linkedin_offset": 1, "linkedin_text": "{title}", "linkedin_comment": "Read: {link}"})
+    return cfg
+
+
+def test_linkedin_gets_the_posts_instagram_skips(tmp_path):
+    cfg = _li_cfg(tmp_path)
+    state = tmp_path / "posted.json"
+    state.write_text(json.dumps(["https://site.test/oldest"]))
+    fb, li = FakeFB(), FakeLI()
+    autopost.run(cfg, fake_get(RSS), fb, str(state), li=li)
+    assert fb.posts == ["Middle", "Newest & best"]
+    assert [c for _, c in fb.ig] == ["Middle"]
+    assert li.published == ["Newest & best"]
+    assert li.comments == [("urn:li:share:1", "Read: https://site.test/newest")]
+
+
+def test_linkedin_comment_failure_does_not_republish(tmp_path):
+    cfg = _li_cfg(tmp_path)
+    cfg["linkedin_offset"] = 0
+    cfg["linkedin_every"] = 1
+    state = tmp_path / "posted.json"
+    state.write_text(json.dumps(["g2", "https://site.test/oldest"]))
+    fb, li = FakeFB(), FakeLI(fail_comment=True)
+    with pytest.raises(RuntimeError):
+        autopost.run(cfg, fake_get(RSS), fb, str(state), li=li)
+    li.fail_comment = False
+    autopost.run(cfg, fake_get(RSS), fb, str(state), li=li)
+    assert li.published == ["Newest & best"]
+    assert li.comments == [("urn:li:share:1", "Read: https://site.test/newest")]
+
+
+def test_linkedin_publish_failure_is_retried(tmp_path):
+    cfg = _li_cfg(tmp_path)
+    cfg["linkedin_offset"] = 0
+    cfg["linkedin_every"] = 1
+    state = tmp_path / "posted.json"
+    state.write_text(json.dumps(["g2", "https://site.test/oldest"]))
+    fb, li = FakeFB(), FakeLI(fail_publish=True)
+    with pytest.raises(RuntimeError):
+        autopost.run(cfg, fake_get(RSS), fb, str(state), li=li)
+    li.fail_publish = False
+    autopost.run(cfg, fake_get(RSS), fb, str(state), li=li)
+    assert len(fb.posts) == 1 and li.published == ["Newest & best"]
+
+
+def test_no_linkedin_object_means_nothing_posted_there(tmp_path):
+    cfg = _li_cfg(tmp_path)
+    state = tmp_path / "posted.json"
+    state.write_text(json.dumps(["g2", "https://site.test/oldest"]))
+    autopost.run(cfg, fake_get(RSS), FakeFB(), str(state))
+
+
+def test_run_all_passes_linkedin_only_when_enabled(tmp_path, monkeypatch):
+    sites = tmp_path / "sites"
+    d = sites / "one"
+    d.mkdir(parents=True)
+    cfg = make_cfg(tmp_path)
+    cfg.update({"linkedin": True, "linkedin_every": 1, "linkedin_offset": 0,
+                "page_id_env": "PG_LI", "token_env": "TK_LI", "feed_url": "https://site.test/feed"})
+    (d / "config.json").write_text(json.dumps(cfg))
+    (d / "posted.json").write_text(json.dumps(["g2", "https://site.test/oldest"]))
+    monkeypatch.setenv(cfg["page_id_env"], "p")
+    monkeypatch.setenv(cfg["token_env"], "t")
+    li = FakeLI()
+    seen = []
+    assert autopost.run_all(str(sites), fake_get(RSS), lambda p, t: FakeFB(), lambda c: seen.append(c) or li) == []
+    assert li.published == ["Newest & best"] and len(seen) == 1
+
+
+def test_make_linkedin_skips_without_token(monkeypatch):
+    monkeypatch.delenv("LINKEDIN_ACCESS_TOKEN", raising=False)
+    assert autopost.make_linkedin({"linkedin_org_id": "1"}) is None
+    monkeypatch.setenv("LINKEDIN_ACCESS_TOKEN", "x")
+    assert isinstance(autopost.make_linkedin({"linkedin_org_id": "1"}), autopost.LinkedIn)

@@ -30,6 +30,7 @@ jobs:
         env:
           FB_PAGE_ID_TECHNOLOGYKHABAR: ${{ secrets.FB_PAGE_ID_TECHNOLOGYKHABAR }}
           FB_PAGE_TOKEN_TECHNOLOGYKHABAR: ${{ secrets.FB_PAGE_TOKEN_TECHNOLOGYKHABAR }}
+          LINKEDIN_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ACCESS_TOKEN }}
         run: python autopost.py
 
       - name: Save posted list

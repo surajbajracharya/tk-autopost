@@ -10,6 +10,7 @@ import random
 import re
 import sys
 import time
+import urllib.parse
 import unicodedata
 import xml.etree.ElementTree as ET
 
@@ -309,12 +310,15 @@ class Facebook:
     def comment(self, post_id, message):
         return self._post(f"{post_id}/comments", {"message": message})
 
+    def photo_url(self, photo_id):
+        images = self._get(photo_id, {"fields": "images"})["images"]
+        return max(images, key=lambda i: i.get("width", 0))["source"]
+
     def post_instagram(self, photo_id, caption, wait=time.sleep):
         ig = self._get(self.page_id, {"fields": "instagram_business_account"}).get("instagram_business_account")
         if not ig:
             raise RuntimeError("No Instagram business account is linked to this Facebook Page")
-        images = self._get(photo_id, {"fields": "images"})["images"]
-        image_url = max(images, key=lambda i: i.get("width", 0))["source"]
+        image_url = self.photo_url(photo_id)
 
         container = self._post(f"{ig['id']}/media", {"image_url": image_url, "caption": caption})["id"]
         for _ in range(20):
@@ -327,6 +331,53 @@ class Facebook:
         else:
             raise RuntimeError("Instagram media container not ready after 60s")
         return self._post(f"{ig['id']}/media_publish", {"creation_id": container})["id"]
+
+
+# ---------- linkedin ----------
+
+_LI_RESERVED = re.compile(r"([\|{}@\[\]()<>#*_~])")
+
+
+class LinkedIn:
+    def __init__(self, org_id, token, session=None, version="202511"):
+        self.author = f"urn:li:organization:{org_id}"
+        self.session = session or requests.Session()
+        self.base = "https://api.linkedin.com/rest"
+        self.headers = {"Authorization": f"Bearer {token}", "LinkedIn-Version": version,
+                        "X-Restli-Protocol-Version": "2.0.0"}
+
+    @staticmethod
+    def _check(resp, what):
+        if resp.status_code >= 400:
+            raise RuntimeError(f"LinkedIn error on {what}: {resp.text}")
+        return resp
+
+    def upload_image(self, image_bytes):
+        init = self._check(self.session.post(
+            f"{self.base}/images?action=initializeUpload",
+            json={"initializeUploadRequest": {"owner": self.author}},
+            headers=self.headers, timeout=60), "image upload init").json()["value"]
+        self._check(self.session.put(init["uploadUrl"], data=image_bytes,
+                                     headers={"Authorization": self.headers["Authorization"]}, timeout=120),
+                    "image upload")
+        return init["image"]
+
+    def publish(self, image_bytes, text):
+        image = self.upload_image(image_bytes)
+        body = {"author": self.author, "commentary": _LI_RESERVED.sub(lambda m: "\\" + m.group(1), text),
+                "visibility": "PUBLIC",
+                "distribution": {"feedDistribution": "MAIN_FEED", "targetEntities": [],
+                                 "thirdPartyDistributionChannels": []},
+                "content": {"media": {"id": image}}, "lifecycleState": "PUBLISHED",
+                "isReshareDisabledByAuthor": False}
+        resp = self._check(self.session.post(f"{self.base}/posts", json=body, headers=self.headers, timeout=60),
+                           "post")
+        return resp.headers["x-restli-id"]
+
+    def comment(self, post_urn, message):
+        url = f"{self.base}/socialActions/{urllib.parse.quote(post_urn, safe='')}/comments"
+        body = {"actor": self.author, "object": post_urn, "message": {"text": message}}
+        self._check(self.session.post(url, json=body, headers=self.headers, timeout=60), "comment")
 
 
 # ---------- state / run ----------
@@ -374,7 +425,7 @@ def _save_retry(path, jobs):
         json.dump(jobs, f, indent=1, ensure_ascii=False)
 
 
-def _finish(fb, cfg, job, errors):
+def _finish(fb, cfg, job, errors, li=None, http_get=None):
     """Do the comment and Instagram steps still missing for one posted article."""
     if not job["comment_done"]:
         try:
@@ -389,10 +440,21 @@ def _finish(fb, cfg, job, errors):
             print(f"  Instagram: posted {job['title']}")
         except Exception as e:
             errors.append(f"Instagram for {job['title']}: {e}")
-    return job["comment_done"] and (job["ig_done"] or job.get("ig_skipped") or not cfg.get("instagram"))
+    if li and not job.get("li_skipped") and not job.get("li_done"):
+        try:
+            if not job.get("li_urn"):
+                job["li_urn"] = li.publish(http_get(fb.photo_url(job["photo_id"])), job["li_text"])
+                print(f"  LinkedIn: posted {job['title']}")
+            li.comment(job["li_urn"], job["li_comment"])
+            job["li_done"] = True
+        except Exception as e:
+            errors.append(f"LinkedIn for {job['title']}: {e}")
+    li_ok = not li or job.get("li_skipped") or job.get("li_done")
+    return (job["comment_done"] and li_ok
+            and (job["ig_done"] or job.get("ig_skipped") or not cfg.get("instagram")))
 
 
-def run(cfg, http_get, fb, state_path, log_path=None):
+def run(cfg, http_get, fb, state_path, log_path=None, li=None):
     items = parse_feed(http_get(cfg["feed_url"]).decode("utf-8", "replace"))
     seen = _load_state(state_path)
     if seen is None:
@@ -401,11 +463,11 @@ def run(cfg, http_get, fb, state_path, log_path=None):
         return 0
 
     retry_path = os.path.join(os.path.dirname(state_path), "retry.json")
-    counter_path = os.path.join(os.path.dirname(state_path), "ig_counter.json")
+    counter_path = os.path.join(os.path.dirname(state_path), "post_counter.json")
     retry = _load_retry(retry_path)
     errors = []
     for key in list(retry):
-        if _finish(fb, cfg, retry[key], errors):
+        if _finish(fb, cfg, retry[key], errors, li, http_get):
             del retry[key]
     _save_retry(retry_path, retry)
 
@@ -435,11 +497,13 @@ def run(cfg, http_get, fb, state_path, log_path=None):
         job = {"title": item["title"], "post_id": post_id, "photo_id": photo_id, "caption": caption, "ig_caption": ig_caption,
                "comment": cfg.get("comment", "{link}").format(**fields),
                "comment_done": False, "ig_done": False}
-        if cfg.get("instagram"):
-            count = _load_retry(counter_path).get("count", 0) + 1
-            _save_retry(counter_path, {"count": count})
-            job["ig_skipped"] = (count - 1) % cfg.get("instagram_every", 1) != 0
-        if not _finish(fb, cfg, job, errors):
+        count = _load_retry(counter_path).get("count", 0) + 1
+        _save_retry(counter_path, {"count": count})
+        job["ig_skipped"] = (count - 1) % cfg.get("instagram_every", 1) != 0
+        job["li_skipped"] = (count - 1) % cfg.get("linkedin_every", 1) != cfg.get("linkedin_offset", 0)
+        job["li_text"] = cfg.get("linkedin_text", "{title}").format(**fields)
+        job["li_comment"] = cfg.get("linkedin_comment", cfg.get("comment", "{link}")).format(**fields)
+        if not _finish(fb, cfg, job, errors, li, http_get):
             retry[item["id"]] = job
         _save_retry(retry_path, retry)
         if log_path:
@@ -467,7 +531,7 @@ def load_config(path):
     return cfg
 
 
-def run_all(sites_dir, http_get, make_fb):
+def run_all(sites_dir, http_get, make_fb, make_li=None):
     failures = []
     for name in sorted(os.listdir(sites_dir)):
         cfg_path = os.path.join(sites_dir, name, "config.json")
@@ -478,11 +542,20 @@ def run_all(sites_dir, http_get, make_fb):
             cfg = load_config(cfg_path)
             fb = make_fb(os.environ[cfg["page_id_env"]], os.environ[cfg["token_env"]])
             log = os.path.join(sites_dir, name, cfg["log_file"]) if cfg.get("log_file") else None
-            run(cfg, http_get, fb, os.path.join(sites_dir, name, "posted.json"), log_path=log)
+            li = make_li(cfg) if make_li and cfg.get("linkedin") else None
+            run(cfg, http_get, fb, os.path.join(sites_dir, name, "posted.json"), log_path=log, li=li)
         except Exception as e:
             print(f"FAILED {name}: {e}", file=sys.stderr)
             failures.append(name)
     return failures
+
+
+def make_linkedin(cfg):
+    token = os.environ.get(cfg.get("linkedin_token_env", "LINKEDIN_ACCESS_TOKEN"))
+    if not token:
+        print("LinkedIn token not set, skipping LinkedIn.")
+        return None
+    return LinkedIn(cfg["linkedin_org_id"], token)
 
 
 def http_get(url):
@@ -503,5 +576,5 @@ if __name__ == "__main__":
         preview(*sys.argv[2:6])
         sys.exit(0)
     sites = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sites")
-    failed = run_all(sites, http_get, lambda pid, tok: Facebook(pid, tok))
+    failed = run_all(sites, http_get, lambda pid, tok: Facebook(pid, tok), make_linkedin)
     sys.exit(1 if failed else 0)
