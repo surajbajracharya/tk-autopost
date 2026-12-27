@@ -69,6 +69,6 @@
   "linkedin_token_env": "LINKEDIN_ACCESS_TOKEN",
   "linkedin_every": 2,
   "linkedin_offset": 1,
-  "linkedin_text": "{title}",
+  "linkedin_text": "{title}\n\n{excerpt}",
   "linkedin_comment": "पूरा समाचार पढ्नुहोस्: {link}"
 }

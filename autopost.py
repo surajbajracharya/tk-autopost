@@ -28,6 +28,16 @@ def _text(el, tag):
     return (found.text or "").strip() if found is not None else ""
 
 
+def make_excerpt(raw, limit=300):
+    text = re.sub(r"<p>\s*The post.*?</p>", "", raw or "", flags=re.S)
+    text = re.sub(r"<[^>]+>", " ", text)
+    text = " ".join(html.unescape(text).split())
+    if len(text) <= limit:
+        return text
+    cut = text[:limit - 1].rsplit(" ", 1)[0].rstrip(" ,.;:-")
+    return cut + "…"
+
+
 def parse_feed(xml_text):
     root = ET.fromstring(xml_text)
     items = []
@@ -37,6 +47,7 @@ def parse_feed(xml_text):
             "id": _text(item, "guid") or link,
             "title": html.unescape(_text(item, "title")),
             "link": link,
+            "excerpt": make_excerpt(_text(item, "description")),
             "tags": [html.unescape(c.text.strip()) for c in item.findall("category") if c.text and c.text.strip()],
         })
     for entry in root.iter(f"{ATOM}entry"):
@@ -49,6 +60,7 @@ def parse_feed(xml_text):
             "id": _text(entry, f"{ATOM}id") or link,
             "title": html.unescape(_text(entry, f"{ATOM}title")),
             "link": link,
+            "excerpt": make_excerpt(_text(entry, f"{ATOM}summary")),
             "tags": [c.get("term") for c in entry.findall(f"{ATOM}category") if c.get("term")],
         })
     return items

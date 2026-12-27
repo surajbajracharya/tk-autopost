@@ -68,7 +68,7 @@ def test_parse_feed_handles_atom():
     <entry><title>A</title><id>tag:a</id><link rel="alternate" href="https://site.test/a"/></entry>
     </feed>"""
     items = autopost.parse_feed(atom)
-    assert items == [{"id": "tag:a", "title": "A", "link": "https://site.test/a", "tags": []}]
+    assert items == [{"id": "tag:a", "title": "A", "link": "https://site.test/a", "excerpt": "", "tags": []}]
 
 
 def test_parse_feed_reads_categories_as_tags():
@@ -960,3 +960,30 @@ def test_make_linkedin_skips_without_token(monkeypatch):
     assert autopost.make_linkedin({"linkedin_org_id": "1"}) is None
     monkeypatch.setenv("LINKEDIN_ACCESS_TOKEN", "x")
     assert isinstance(autopost.make_linkedin({"linkedin_org_id": "1"}), autopost.LinkedIn)
+
+
+def test_excerpt_strips_html_and_footer_and_trims_on_word_boundary():
+    raw = ("<p>First sentence here &amp; more words that keep going on and on.&#8230;</p>\n"
+           '<p>The post <a rel="nofollow" href="https://x.test/a">Title</a> appeared first on '
+           '<a rel="nofollow" href="https://x.test">Site</a>.</p>')
+    assert autopost.make_excerpt(raw, 500) == "First sentence here & more words that keep going on and on.…"
+    short = autopost.make_excerpt(raw, 30)
+    assert short == "First sentence here & more…" and len(short) <= 30
+
+
+def test_parse_feed_includes_excerpt():
+    xml = ("<rss><channel><item><title>T</title><link>https://a.test/1</link><guid>g</guid>"
+           "<description><![CDATA[<p>Body text.</p><p>The post T appeared first on Site.</p>]]></description>"
+           "</item></channel></rss>")
+    assert autopost.parse_feed(xml)[0]["excerpt"] == "Body text."
+
+
+def test_linkedin_text_uses_title_and_excerpt(tmp_path):
+    cfg = _li_cfg(tmp_path)
+    cfg.update({"linkedin_offset": 0, "linkedin_every": 1, "linkedin_text": "{title}\n\n{excerpt}"})
+    rss = RSS.replace("<guid>g3</guid>", "<guid>g3</guid><description>Short summary.</description>")
+    state = tmp_path / "posted.json"
+    state.write_text(json.dumps(["g2", "https://site.test/oldest"]))
+    li = FakeLI()
+    autopost.run(cfg, fake_get(rss), FakeFB(), str(state), li=li)
+    assert li.published == ["Newest & best\n\nShort summary."]
