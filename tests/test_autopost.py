@@ -756,3 +756,46 @@ def test_logo_circle_badge_is_round(tmp_path):
     assert min(img.getpixel((900, 584))) > 240  # top middle of circle
     assert img.getpixel((803, 583))[1] < 100  # square corner stays photo
     assert img.getpixel((900, 680))[1] > 150  # logo centered
+
+
+def test_instagram_every_second_post_starting_with_the_first(tmp_path):
+    cfg = make_cfg(tmp_path)
+    cfg["instagram"] = True
+    cfg["instagram_every"] = 2
+    state = tmp_path / "posted.json"
+    state.write_text(json.dumps(["https://site.test/oldest"]))
+    fb = FakeFB()
+    autopost.run(cfg, fake_get(RSS), fb, str(state))
+    assert fb.posts == ["Middle", "Newest & best"]
+    assert fb.ig == [("photo-1", "Middle")]
+
+
+def test_instagram_alternation_continues_across_runs(tmp_path):
+    cfg = make_cfg(tmp_path)
+    cfg["instagram"] = True
+    cfg["instagram_every"] = 2
+    state = tmp_path / "posted.json"
+    state.write_text(json.dumps(["g2", "https://site.test/oldest"]))
+    fb = FakeFB()
+    autopost.run(cfg, fake_get(RSS), fb, str(state))
+    assert len(fb.ig) == 1
+    state.write_text(json.dumps(["g3", "https://site.test/oldest"]))
+    fb2 = FakeFB()
+    autopost.run(cfg, fake_get(RSS), fb2, str(state))
+    assert fb2.posts == ["Middle"] and fb2.ig == []
+
+
+def test_skipped_instagram_post_is_not_retried_and_logged_skipped(tmp_path):
+    cfg = make_cfg(tmp_path)
+    cfg["instagram"] = True
+    cfg["instagram_every"] = 2
+    cfg["log_file"] = "log.csv"
+    state = tmp_path / "posted.json"
+    state.write_text(json.dumps(["g2", "https://site.test/oldest"]))
+    (tmp_path / "ig_counter.json").write_text(json.dumps({"count": 1}))
+    fb = FakeFB()
+    log = tmp_path / "log.csv"
+    autopost.run(cfg, fake_get(RSS), fb, str(state), log_path=str(log))
+    assert fb.ig == []
+    assert not (tmp_path / "retry.json").read_text().strip().strip("{}").strip()
+    assert "Skipped" in log.read_text(encoding="utf-8")

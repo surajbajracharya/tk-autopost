@@ -382,14 +382,14 @@ def _finish(fb, cfg, job, errors):
             job["comment_done"] = True
         except Exception as e:
             errors.append(f"comment on {job['title']}: {e}")
-    if cfg.get("instagram") and not job["ig_done"]:
+    if cfg.get("instagram") and not job["ig_done"] and not job.get("ig_skipped"):
         try:
             fb.post_instagram(job["photo_id"], job.get("ig_caption", job["caption"]))
             job["ig_done"] = True
             print(f"  Instagram: posted {job['title']}")
         except Exception as e:
             errors.append(f"Instagram for {job['title']}: {e}")
-    return job["comment_done"] and (job["ig_done"] or not cfg.get("instagram"))
+    return job["comment_done"] and (job["ig_done"] or job.get("ig_skipped") or not cfg.get("instagram"))
 
 
 def run(cfg, http_get, fb, state_path, log_path=None):
@@ -401,6 +401,7 @@ def run(cfg, http_get, fb, state_path, log_path=None):
         return 0
 
     retry_path = os.path.join(os.path.dirname(state_path), "retry.json")
+    counter_path = os.path.join(os.path.dirname(state_path), "ig_counter.json")
     retry = _load_retry(retry_path)
     errors = []
     for key in list(retry):
@@ -434,11 +435,16 @@ def run(cfg, http_get, fb, state_path, log_path=None):
         job = {"title": item["title"], "post_id": post_id, "photo_id": photo_id, "caption": caption, "ig_caption": ig_caption,
                "comment": cfg.get("comment", "{link}").format(**fields),
                "comment_done": False, "ig_done": False}
+        if cfg.get("instagram"):
+            count = _load_retry(counter_path).get("count", 0) + 1
+            _save_retry(counter_path, {"count": count})
+            job["ig_skipped"] = (count - 1) % cfg.get("instagram_every", 1) != 0
         if not _finish(fb, cfg, job, errors):
             retry[item["id"]] = job
         _save_retry(retry_path, retry)
         if log_path:
-            ig_status = "Off" if not cfg.get("instagram") else "Posted" if job["ig_done"] else "Failed"
+            ig_status = ("Off" if not cfg.get("instagram") else "Skipped" if job.get("ig_skipped")
+                         else "Posted" if job["ig_done"] else "Failed")
             _log_post(log_path, item, post_id, ig_status)
     if errors:
         raise RuntimeError("Failed: " + "; ".join(errors))
