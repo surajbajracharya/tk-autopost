@@ -4,6 +4,7 @@ import datetime
 import html
 import io
 import json
+import math
 import os
 import random
 import re
@@ -211,14 +212,24 @@ def _paste_logo(canvas, brand, cfg):
     bbox = ink.convert("L").point(lambda v: 255 if v > 12 else 0).getbbox()
     if bbox:
         logo = logo.crop(bbox)
-    logo.thumbnail(tuple(cfg.get("logo_box", [130, 130])), Image.LANCZOS)
     pad = cfg.get("logo_pad", 14)
-    bw, bh = logo.width + 2 * pad, logo.height + 2 * pad
+    circle = cfg.get("logo_circle")
+    if circle:
+        scale = (circle - 2 * pad) / math.hypot(*logo.size)
+        logo = logo.resize((max(1, round(logo.width * scale)), max(1, round(logo.height * scale))), Image.LANCZOS)
+        bw = bh = circle
+    else:
+        logo.thumbnail(tuple(cfg.get("logo_box", [130, 130])), Image.LANCZOS)
+        bw, bh = logo.width + 2 * pad, logo.height + 2 * pad
     right, bottom = cfg["logo_corner"]
     left, top = right - bw, bottom - bh
     if cfg.get("logo_badge", True):
-        ImageDraw.Draw(canvas).rounded_rectangle([left, top, right, bottom], radius=16, fill=(255, 255, 255, 255))
-    canvas.alpha_composite(logo, (left + pad, top + pad))
+        draw = ImageDraw.Draw(canvas)
+        if circle:
+            draw.ellipse([left, top, right, bottom], fill=(255, 255, 255, 255))
+        else:
+            draw.rounded_rectangle([left, top, right, bottom], radius=16, fill=(255, 255, 255, 255))
+    canvas.alpha_composite(logo, (left + (bw - logo.width) // 2, top + (bh - logo.height) // 2))
 
 
 def render_post(cfg, title, photo_bytes):

@@ -61,5 +61,6 @@
     200,
     120
   ],
-  "logo_pad": 14
+  "logo_pad": 26,
+  "logo_circle": 200
 }

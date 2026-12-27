@@ -747,3 +747,12 @@ def test_load_config_reads_brands_file(tmp_path):
     (site / "config.json").write_text(json.dumps(cfg))
     loaded = autopost.load_config(str(site / "config.json"))
     assert loaded["brands"][0]["logo"] == os.path.normpath(str(site / "logos" / "a.png"))
+
+
+def test_logo_circle_badge_is_round(tmp_path):
+    cfg = _logo_cfg(tmp_path, "Apple")
+    cfg["logo_circle"] = 200
+    img = Image.open(io.BytesIO(autopost.render_post(cfg, "Apple news", png_bytes()))).convert("RGB")
+    assert min(img.getpixel((900, 584))) > 240  # top middle of circle
+    assert img.getpixel((803, 583))[1] < 100  # square corner stays photo
+    assert img.getpixel((900, 680))[1] > 150  # logo centered
