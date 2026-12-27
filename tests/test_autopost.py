@@ -1,3 +1,4 @@
+import datetime
 import io
 import json
 import os
@@ -1027,3 +1028,32 @@ def test_run_uses_small_banner_only_for_default_image(tmp_path):
     finally:
         autopost.render_post = real
     assert calls == [True, False]
+
+
+class VersionedLISession(LISession):
+    def __init__(self, active):
+        super().__init__()
+        self.active = active
+
+    def post(self, url, json=None, headers=None, timeout=None):
+        if headers["LinkedIn-Version"] != self.active:
+            self.calls.append(("POST", url, json, headers))
+            return LIResp({"status": 426, "code": "NONEXISTENT_VERSION"}, 426)
+        return super().post(url, json=json, headers=headers, timeout=timeout)
+
+
+def test_linkedin_falls_back_to_an_active_api_version(monkeypatch):
+    monkeypatch.setattr(autopost, "_utcnow", lambda: datetime.datetime(2026, 12, 27, tzinfo=datetime.timezone.utc))
+    s = VersionedLISession(active="202609")
+    li = autopost.LinkedIn("1", "TOK", session=s, version="202511")
+    assert li.publish(b"img", "t") == "urn:li:share:77"
+    assert li.headers["LinkedIn-Version"] == "202609"
+    li.comment("urn:li:share:77", "x")
+    assert s.calls[-1][3]["LinkedIn-Version"] == "202609"
+
+
+def test_linkedin_gives_up_when_no_version_is_active(monkeypatch):
+    monkeypatch.setattr(autopost, "_utcnow", lambda: datetime.datetime(2026, 12, 27, tzinfo=datetime.timezone.utc))
+    li = autopost.LinkedIn("1", "TOK", session=VersionedLISession(active="199001"))
+    with pytest.raises(RuntimeError, match="NONEXISTENT_VERSION"):
+        li.publish(b"img", "t")

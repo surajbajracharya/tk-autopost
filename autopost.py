@@ -384,11 +384,22 @@ class LinkedIn:
             raise RuntimeError(f"LinkedIn error on {what}: {resp.text}")
         return resp
 
+    def _versions(self):
+        now = _utcnow()
+        months = [f"{(now.year * 12 + now.month - 1 - i) // 12}{(now.month - 1 - i) % 12 + 1:02d}" for i in range(13)]
+        return [self.headers["LinkedIn-Version"]] + months
+
+    def _post(self, url, body, what):
+        for version in self._versions():
+            self.headers["LinkedIn-Version"] = version
+            resp = self.session.post(url, json=body, headers=self.headers, timeout=60)
+            if resp.status_code != 426:
+                return self._check(resp, what)
+        raise RuntimeError(f"LinkedIn error on {what}: {resp.text}")
+
     def upload_image(self, image_bytes):
-        init = self._check(self.session.post(
-            f"{self.base}/images?action=initializeUpload",
-            json={"initializeUploadRequest": {"owner": self.author}},
-            headers=self.headers, timeout=60), "image upload init").json()["value"]
+        init = self._post(f"{self.base}/images?action=initializeUpload",
+                          {"initializeUploadRequest": {"owner": self.author}}, "image upload init").json()["value"]
         self._check(self.session.put(init["uploadUrl"], data=image_bytes,
                                      headers={"Authorization": self.headers["Authorization"]}, timeout=120),
                     "image upload")
@@ -402,14 +413,12 @@ class LinkedIn:
                                  "thirdPartyDistributionChannels": []},
                 "content": {"media": {"id": image}}, "lifecycleState": state,
                 "isReshareDisabledByAuthor": False}
-        resp = self._check(self.session.post(f"{self.base}/posts", json=body, headers=self.headers, timeout=60),
-                           "post")
-        return resp.headers["x-restli-id"]
+        return self._post(f"{self.base}/posts", body, "post").headers["x-restli-id"]
 
     def comment(self, post_urn, message):
         url = f"{self.base}/socialActions/{urllib.parse.quote(post_urn, safe='')}/comments"
         body = {"actor": self.author, "object": post_urn, "message": {"text": message}}
-        self._check(self.session.post(url, json=body, headers=self.headers, timeout=60), "comment")
+        self._post(url, body, "comment")
 
 
 # ---------- state / run ----------
