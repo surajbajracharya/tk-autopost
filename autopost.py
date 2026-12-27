@@ -13,7 +13,7 @@ import unicodedata
 import xml.etree.ElementTree as ET
 
 import requests
-from PIL import Image, ImageDraw, ImageFont, ImageOps, features
+from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageOps, features
 
 ATOM = "{http://www.w3.org/2005/Atom}"
 USER_AGENT = "Mozilla/5.0 (compatible; tk-autopost/1.0)"
@@ -182,6 +182,45 @@ def fit_title(text, font_path, box_w, box_h, size_max, size_min, spacing, latin_
     return font, lines
 
 
+def _alias_regex(alias, case_sensitive):
+    flags = 0 if case_sensitive else re.I
+    esc = re.escape(alias)
+    if alias.isascii():
+        return re.compile(rf"(?<![A-Za-z0-9]){esc}(?![A-Za-z0-9])", flags)
+    # Nepali words take suffixes (एप्पलले), so only the start of the word is checked
+    return re.compile(rf"(?<![ऀ-ॿA-Za-z0-9]){esc}")
+
+
+def match_brand(title, brands):
+    best, best_key = None, None
+    for brand in brands:
+        for alias in brand["aliases"]:
+            m = _alias_regex(alias, brand.get("case_sensitive", False)).search(title)
+            if m and (best_key is None or (m.start(), -len(alias)) < best_key):
+                best, best_key = brand, (m.start(), -len(alias))
+    return best
+
+
+def _paste_logo(canvas, brand, cfg):
+    if not os.path.exists(brand["logo"]):
+        return
+    logo = Image.open(brand["logo"]).convert("RGBA")
+    on_white = Image.new("RGBA", logo.size, (255, 255, 255, 255))
+    on_white.alpha_composite(logo)
+    ink = ImageChops.difference(on_white.convert("RGB"), Image.new("RGB", logo.size, (255, 255, 255)))
+    bbox = ink.convert("L").point(lambda v: 255 if v > 12 else 0).getbbox()
+    if bbox:
+        logo = logo.crop(bbox)
+    logo.thumbnail(tuple(cfg.get("logo_box", [130, 130])), Image.LANCZOS)
+    pad = cfg.get("logo_pad", 14)
+    bw, bh = logo.width + 2 * pad, logo.height + 2 * pad
+    right, bottom = cfg["logo_corner"]
+    left, top = right - bw, bottom - bh
+    if cfg.get("logo_badge", True):
+        ImageDraw.Draw(canvas).rounded_rectangle([left, top, right, bottom], radius=16, fill=(255, 255, 255, 255))
+    canvas.alpha_composite(logo, (left + pad, top + pad))
+
+
 def render_post(cfg, title, photo_bytes):
     if re.search("[ऀ-ॿ]", title) and not features.check("raqm"):
         raise RuntimeError("Devanagari title needs Pillow with libraqm, otherwise letters render broken")
@@ -198,6 +237,10 @@ def render_post(cfg, title, photo_bytes):
     else:
         canvas.alpha_composite(template)
         canvas.paste(photo, (px, py))
+
+    brand = match_brand(title, cfg.get("brands", []))
+    if brand:
+        _paste_logo(canvas, brand, cfg)
 
     tx, ty, tw, th = cfg["title_box"]
     spacing = cfg.get("line_spacing", 1.2)
@@ -398,6 +441,12 @@ def load_config(path):
     for key in ("template", "font", "font_latin"):
         if key in cfg and not os.path.isabs(cfg[key]):
             cfg[key] = os.path.normpath(os.path.join(base, cfg[key]))
+    if cfg.get("brands_file"):
+        with open(os.path.join(base, cfg["brands_file"]), encoding="utf-8") as f:
+            cfg["brands"] = json.load(f)
+        for brand in cfg["brands"]:
+            if not os.path.isabs(brand["logo"]):
+                brand["logo"] = os.path.normpath(os.path.join(base, "logos", brand["logo"]))
     return cfg
 
 

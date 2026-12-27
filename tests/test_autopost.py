@@ -654,3 +654,96 @@ def test_english_title_renders_visible_text_not_empty_boxes(tmp_path):
     tx, ty, tw, th = cfg["title_box"]
     box = (tx, ty, tx + 200, ty + th)
     assert with_fb.crop(box).tobytes() != no_fb.crop(box).tobytes()
+
+
+# ---------- brand logos ----------
+
+BRANDS = [
+    {"name": "Apple", "aliases": ["Apple", "एप्पल"], "logo": "apple.png"},
+    {"name": "Techno", "aliases": ["Techno", "टेक्नो"], "logo": "techno.png"},
+    {"name": "NASA", "aliases": ["NASA", "नासा"], "logo": "nasa.png"},
+    {"name": "NASA Securities", "aliases": ["NASA Securities"], "logo": "nasasec.png"},
+    {"name": "EE", "aliases": ["EE"], "logo": "ee.png", "case_sensitive": True},
+]
+
+
+def _name(title):
+    brand = autopost.match_brand(title, BRANDS)
+    return brand["name"] if brand else None
+
+
+def test_brand_matches_english_name_even_with_nepali_suffix():
+    assert _name("Apple launches new phone") == "Apple"
+    assert _name("Appleले नयाँ फोन ल्यायो") == "Apple"
+
+
+def test_brand_matches_nepali_name_with_suffix():
+    assert _name("एप्पलले नयाँ फोन ल्यायो") == "Apple"
+    assert _name("नासाले रकेट पठायो") == "NASA"
+
+
+def test_brand_does_not_match_inside_longer_words():
+    assert _name("Technology news today") is None
+    assert _name("We see more") is None
+    assert _name("Pineapple prices") is None
+
+
+def test_brand_case_sensitive_alias():
+    assert _name("EE network expands") == "EE"
+    assert _name("ee network expands") is None
+
+
+def test_brand_earliest_match_wins_and_longest_on_tie():
+    assert _name("Techno vs Apple") == "Techno"
+    assert _name("Apple and Techno") == "Apple"
+    assert _name("NASA Securities IPO") == "NASA Securities"
+
+
+def test_brand_none_when_no_match_or_no_brands():
+    assert _name("Some other news") is None
+    assert autopost.match_brand("Apple", []) is None
+
+
+def _logo_cfg(tmp_path, brand_title):
+    cfg = make_cfg(tmp_path)
+    logo = tmp_path / "logo.png"
+    Image.new("RGBA", (200, 100), (0, 200, 0, 255)).save(logo)
+    cfg["brands"] = [{"name": "Apple", "aliases": ["Apple"], "logo": str(logo)}]
+    cfg["logo_corner"] = [1000, 780]
+    cfg["logo_box"] = [120, 120]
+    return cfg
+
+
+def test_logo_drawn_bottom_right_when_brand_in_title(tmp_path):
+    cfg = _logo_cfg(tmp_path, "Apple")
+    img = Image.open(io.BytesIO(autopost.render_post(cfg, "Apple news", png_bytes()))).convert("RGB")
+    r, g, b = img.getpixel((940, 740))
+    assert g > 150 and r < 80  # green logo near the corner
+    assert img.getpixel((100, 100))[0] > 150  # photo untouched elsewhere
+
+
+def test_no_logo_when_no_brand_in_title(tmp_path):
+    cfg = _logo_cfg(tmp_path, "Apple")
+    img = Image.open(io.BytesIO(autopost.render_post(cfg, "Other news", png_bytes()))).convert("RGB")
+    r, g, b = img.getpixel((940, 740))
+    assert not (g > 150 and r < 80)
+
+
+def test_missing_logo_file_is_skipped(tmp_path):
+    cfg = _logo_cfg(tmp_path, "Apple")
+    cfg["brands"][0]["logo"] = str(tmp_path / "nope.png")
+    out = autopost.render_post(cfg, "Apple news", png_bytes())
+    assert Image.open(io.BytesIO(out)).size == (1080, 1080)
+
+
+def test_load_config_reads_brands_file(tmp_path):
+    site = tmp_path / "site"
+    (site / "logos").mkdir(parents=True)
+    (site / "brands.json").write_text(json.dumps([{"name": "A", "aliases": ["A"], "logo": "a.png"}]))
+    cfg = make_cfg(tmp_path)
+    cfg["brands_file"] = "brands.json"
+    cfg["template"] = "template.png"
+    cfg["font"] = FONT
+    (site / "config.json").write_text(json.dumps(cfg))
+    loaded = autopost.load_config(str(site / "config.json"))
+    assert loaded["brands"][0]["logo"] == os.path.normpath(str(site / "logos" / "a.png"))

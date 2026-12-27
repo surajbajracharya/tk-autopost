@@ -1,0 +1,368 @@
+[
+  {
+    "name": "Apple",
+    "aliases": [
+      "Apple",
+      "iPhone",
+      "एप्पल",
+      "आईफोन",
+      "आइफोन"
+    ],
+    "logo": "apple.png"
+  },
+  {
+    "name": "Samsung",
+    "aliases": [
+      "Samsung",
+      "सैमसंग",
+      "स्यामसुङ",
+      "सामसुङ",
+      "सेमसङ",
+      "सैमसङ"
+    ],
+    "logo": "samsung.png"
+  },
+  {
+    "name": "Google",
+    "aliases": [
+      "Google",
+      "गुगल",
+      "गूगल"
+    ],
+    "logo": "google.png"
+  },
+  {
+    "name": "Tesla",
+    "aliases": [
+      "Tesla",
+      "टेस्ला"
+    ],
+    "logo": "tesla.png"
+  },
+  {
+    "name": "Techno",
+    "aliases": [
+      "Techno",
+      "Tecno",
+      "टेक्नो"
+    ],
+    "logo": "techno.png"
+  },
+  {
+    "name": "itel",
+    "aliases": [
+      "itel",
+      "आइटेल",
+      "आईटेल"
+    ],
+    "logo": "itel.png"
+  },
+  {
+    "name": "Vivo",
+    "aliases": [
+      "Vivo",
+      "भिभो",
+      "विवो"
+    ],
+    "logo": "vivo.png"
+  },
+  {
+    "name": "Xiaomi",
+    "aliases": [
+      "Xiaomi",
+      "सिओमी",
+      "श्याओमी",
+      "शाओमी",
+      "जियाओमी",
+      "सियाओमी"
+    ],
+    "logo": "xiaomi.png"
+  },
+  {
+    "name": "ZTE",
+    "aliases": [
+      "ZTE",
+      "जेडटीई"
+    ],
+    "logo": "zte.png"
+  },
+  {
+    "name": "Spice",
+    "aliases": [
+      "Spice",
+      "स्पाइस"
+    ],
+    "logo": "spice.png"
+  },
+  {
+    "name": "Videocon",
+    "aliases": [
+      "Videocon",
+      "भिडियोकन"
+    ],
+    "logo": "videocon.png"
+  },
+  {
+    "name": "Wynncom",
+    "aliases": [
+      "Wynncom",
+      "विनकम"
+    ],
+    "logo": "wynncom.png"
+  },
+  {
+    "name": "TCL",
+    "aliases": [
+      "TCL",
+      "टीसीएल"
+    ],
+    "logo": "tcl.png"
+  },
+  {
+    "name": "Airtel",
+    "aliases": [
+      "Airtel",
+      "एयरटेल"
+    ],
+    "logo": "airtel.png"
+  },
+  {
+    "name": "SK Telecom",
+    "aliases": [
+      "SK Telecom",
+      "एसके टेलिकम"
+    ],
+    "logo": "sk-telecom.png"
+  },
+  {
+    "name": "Singtel",
+    "aliases": [
+      "Singtel",
+      "सिङटेल"
+    ],
+    "logo": "singtel.png"
+  },
+  {
+    "name": "Cloudflare",
+    "aliases": [
+      "Cloudflare",
+      "क्लाउडफ्लेयर"
+    ],
+    "logo": "cloudflare.png"
+  },
+  {
+    "name": "Meta",
+    "aliases": [
+      "Meta",
+      "मेटा"
+    ],
+    "logo": "meta.png"
+  },
+  {
+    "name": "TikTok",
+    "aliases": [
+      "TikTok",
+      "टिकटक"
+    ],
+    "logo": "tiktok.png"
+  },
+  {
+    "name": "WhatsApp",
+    "aliases": [
+      "WhatsApp",
+      "ह्वाट्सएप",
+      "व्हाट्सएप",
+      "ह्वाट्सएप्प"
+    ],
+    "logo": "whatsapp.png"
+  },
+  {
+    "name": "Snapchat",
+    "aliases": [
+      "Snapchat",
+      "स्न्यापचाट"
+    ],
+    "logo": "snapchat.png"
+  },
+  {
+    "name": "SpaceX",
+    "aliases": [
+      "SpaceX",
+      "स्पेसएक्स"
+    ],
+    "logo": "spacex.png"
+  },
+  {
+    "name": "NASA",
+    "aliases": [
+      "NASA",
+      "नासा"
+    ],
+    "logo": "nasa.png"
+  },
+  {
+    "name": "Microsoft",
+    "aliases": [
+      "Microsoft",
+      "माइक्रोसफ्ट"
+    ],
+    "logo": "microsoft.png"
+  },
+  {
+    "name": "Redmi",
+    "aliases": [
+      "Redmi",
+      "रेडमी"
+    ],
+    "logo": "redmi.png"
+  },
+  {
+    "name": "HMD",
+    "aliases": [
+      "HMD",
+      "एचएमडी"
+    ],
+    "logo": "hmd.png"
+  },
+  {
+    "name": "Karbonn",
+    "aliases": [
+      "Karbonn"
+    ],
+    "logo": "karbonn.png"
+  },
+  {
+    "name": "Motorola",
+    "aliases": [
+      "Motorola",
+      "मोटोरोला"
+    ],
+    "logo": "motorola.png"
+  },
+  {
+    "name": "Sony",
+    "aliases": [
+      "Sony",
+      "सोनी"
+    ],
+    "logo": "sony.png"
+  },
+  {
+    "name": "PlayStation",
+    "aliases": [
+      "PlayStation",
+      "प्लेस्टेसन",
+      "प्लेस्टेशन"
+    ],
+    "logo": "playstation.png"
+  },
+  {
+    "name": "EE",
+    "aliases": [
+      "EE"
+    ],
+    "logo": "ee.png",
+    "case_sensitive": true
+  },
+  {
+    "name": "Chery",
+    "aliases": [
+      "Chery",
+      "चेरी"
+    ],
+    "logo": "chery.png"
+  },
+  {
+    "name": "Jaguar Land Rover",
+    "aliases": [
+      "Jaguar Land Rover",
+      "JLR",
+      "ज्यागुआर ल्यान्ड रोभर",
+      "जगुआर ल्यान्ड रोभर"
+    ],
+    "logo": "jlr.png"
+  },
+  {
+    "name": "BYD",
+    "aliases": [
+      "BYD",
+      "बीवाईडी"
+    ],
+    "logo": "byd.png"
+  },
+  {
+    "name": "TVS",
+    "aliases": [
+      "TVS",
+      "टीभीएस"
+    ],
+    "logo": "tvs.png"
+  },
+  {
+    "name": "Jagdamba Motors",
+    "aliases": [
+      "Jagdamba Motors",
+      "जगदम्बा मोटर्स"
+    ],
+    "logo": "jagdamba-motors.png"
+  },
+  {
+    "name": "Hyundai",
+    "aliases": [
+      "Hyundai",
+      "ह्युन्डाई",
+      "ह्युण्डै",
+      "हुन्डै"
+    ],
+    "logo": "hyundai.png"
+  },
+  {
+    "name": "Dongfeng",
+    "aliases": [
+      "Dongfeng",
+      "डोङफेङ"
+    ],
+    "logo": "dongfeng.png"
+  },
+  {
+    "name": "eSewa",
+    "aliases": [
+      "eSewa",
+      "ईसेवा",
+      "इसेवा"
+    ],
+    "logo": "esewa.png"
+  },
+  {
+    "name": "Ncell",
+    "aliases": [
+      "Ncell",
+      "एनसेल"
+    ],
+    "logo": "ncell.png"
+  },
+  {
+    "name": "DishHome",
+    "aliases": [
+      "DishHome",
+      "डिशहोम"
+    ],
+    "logo": "dishhome.png"
+  },
+  {
+    "name": "Mobile Phone Importers Association",
+    "aliases": [
+      "Mobile Phone Importers Association",
+      "मोबाइल फोन आयातकर्ता संघ"
+    ],
+    "logo": "mpia.png"
+  },
+  {
+    "name": "NASA Securities",
+    "aliases": [
+      "NASA Securities",
+      "नासा सेक्युरिटिज"
+    ],
+    "logo": "nasa-securities.png"
+  }
+]

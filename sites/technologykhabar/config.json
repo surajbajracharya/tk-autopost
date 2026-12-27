@@ -51,5 +51,15 @@
     "समाचार लिङ्क कमेन्टमा"
   ],
   "instagram_caption": "{title}",
-  "font_latin": "../../fonts/Roboto-Bold.ttf"
+  "font_latin": "../../fonts/Roboto-Bold.ttf",
+  "brands_file": "brands.json",
+  "logo_corner": [
+    1048,
+    808
+  ],
+  "logo_box": [
+    130,
+    130
+  ],
+  "logo_pad": 14
 }
