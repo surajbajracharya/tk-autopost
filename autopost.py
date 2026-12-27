@@ -374,13 +374,13 @@ class LinkedIn:
                     "image upload")
         return init["image"]
 
-    def publish(self, image_bytes, text):
+    def publish(self, image_bytes, text, state="PUBLISHED"):
         image = self.upload_image(image_bytes)
         body = {"author": self.author, "commentary": _LI_RESERVED.sub(lambda m: "\\" + m.group(1), text),
                 "visibility": "PUBLIC",
                 "distribution": {"feedDistribution": "MAIN_FEED", "targetEntities": [],
                                  "thirdPartyDistributionChannels": []},
-                "content": {"media": {"id": image}}, "lifecycleState": "PUBLISHED",
+                "content": {"media": {"id": image}}, "lifecycleState": state,
                 "isReshareDisabledByAuthor": False}
         resp = self._check(self.session.post(f"{self.base}/posts", json=body, headers=self.headers, timeout=60),
                            "post")
@@ -570,6 +570,16 @@ def make_linkedin(cfg):
     return LinkedIn(cfg["linkedin_org_id"], token)
 
 
+def linkedin_test(site_dir):
+    """Check the LinkedIn token end to end with a draft post that is never published."""
+    cfg = load_config(os.path.join(site_dir, "config.json"))
+    li = make_linkedin(cfg)
+    if not li:
+        sys.exit("Set LINKEDIN_ACCESS_TOKEN first.")
+    image = render_post(cfg, "LinkedIn connection test", http_get("https://picsum.photos/1600/1000"))
+    print("Draft created:", li.publish(image, "LinkedIn connection test", state="DRAFT"))
+
+
 def http_get(url):
     resp = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=60)
     resp.raise_for_status()
@@ -586,6 +596,9 @@ def preview(site_dir, title, image_url, out_path):
 if __name__ == "__main__":
     if len(sys.argv) >= 2 and sys.argv[1] == "preview":
         preview(*sys.argv[2:6])
+        sys.exit(0)
+    if len(sys.argv) >= 3 and sys.argv[1] == "linkedin-test":
+        linkedin_test(sys.argv[2])
         sys.exit(0)
     sites = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sites")
     failed = run_all(sites, http_get, lambda pid, tok: Facebook(pid, tok), make_linkedin)

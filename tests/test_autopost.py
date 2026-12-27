@@ -987,3 +987,10 @@ def test_linkedin_text_uses_title_and_excerpt(tmp_path):
     li = FakeLI()
     autopost.run(cfg, fake_get(rss), FakeFB(), str(state), li=li)
     assert li.published == ["Newest & best\n\nShort summary."]
+
+
+def test_linkedin_draft_publish_sets_draft_state():
+    s = LISession()
+    li = autopost.LinkedIn("1", "TOK", session=s)
+    li.publish(b"img", "t", state="DRAFT")
+    assert s.calls[-1][2]["lifecycleState"] == "DRAFT"
